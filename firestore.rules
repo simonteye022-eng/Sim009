@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // -------------------------------------------------------------------------
+    // GLOBAL HELPERS
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isServerTime(val) {
+      return val == request.time;
+    }
+
+    // -------------------------------------------------------------------------
+    // PATIENT VALIDATION
+    // -------------------------------------------------------------------------
+    function isValidPatient(data) {
+      let requiredFields = ['name', 'age', 'gender', 'phone', 'address', 'createdAt'];
+      return data.keys().hasAll(requiredFields)
+        && data.keys().size() == requiredFields.size()
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.age is int && data.age >= 0 && data.age <= 150
+        && data.gender is string && data.gender.size() <= 20
+        && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 20
+        && data.address is string && data.address.size() <= 500
+        && isServerTime(data.createdAt);
+    }
+
+    // -------------------------------------------------------------------------
+    // APPOINTMENT VALIDATION
+    // -------------------------------------------------------------------------
+    function isValidAppointment(data) {
+      let requiredFields = ['patientName', 'doctorName', 'date', 'time', 'problem', 'status', 'createdAt'];
+      return data.keys().hasAll(requiredFields)
+        && data.keys().size() == requiredFields.size()
+        && data.patientName is string && data.patientName.size() > 0 && data.patientName.size() <= 100
+        && data.doctorName is string && data.doctorName.size() > 0 && data.doctorName.size() <= 100
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.time is string && data.time.size() <= 50
+        && data.problem is string && data.problem.size() <= 1000
+        && data.status in ['pending', 'completed', 'cancelled']
+        && isServerTime(data.createdAt);
+    }
+
+    // -------------------------------------------------------------------------
+    // CATCH-ALL DENY
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // PATIENTS COLLECTION
+    // -------------------------------------------------------------------------
+    match /patients/{patientId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(patientId) && isValidPatient(incoming());
+      allow update: if isSignedIn() 
+        && isValidPatient(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action: Edit Profile
+          incoming().diff(existing()).affectedKeys().hasAny(['name', 'age', 'gender', 'phone', 'address'])
+        );
+      allow delete: if isSignedIn(); // In a real hospital app, this would be highly restricted
+    }
+
+    // -------------------------------------------------------------------------
+    // APPOINTMENTS COLLECTION
+    // -------------------------------------------------------------------------
+    match /appointments/{appointmentId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(appointmentId) && isValidAppointment(incoming());
+      allow update: if isSignedIn()
+        && isValidAppointment(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action: Update Status or Details
+          incoming().diff(existing()).affectedKeys().hasAny(['status', 'doctorName', 'date', 'time', 'problem'])
+        );
+      allow delete: if isSignedIn();
+    }
+    // -------------------------------------------------------------------------
+    // NOTIFICATIONS COLLECTION
+    // -------------------------------------------------------------------------
+    function isValidNotification(data) {
+      let requiredFields = ['recipientId', 'recipientName', 'message', 'type', 'sentAt', 'read'];
+      return data.keys().hasAll(requiredFields)
+        && data.keys().size() >= 6
+        && data.recipientId == request.auth.uid
+        && data.recipientName is string
+        && data.message is string
+        && data.type in ['appointment_reminder', 'system_alert']
+        && (data.sentAt is timestamp || data.sentAt is string) // Support both for safety
+        && data.read is bool;
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+      allow create: if isSignedIn() && isValidNotification(incoming());
+      allow update: if isSignedIn() && resource.data.recipientId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+    }
+  }
+}

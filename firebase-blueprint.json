@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "Patient": {
+      "title": "Patient",
+      "description": "Information about a registered patient",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the patient" },
+        "age": { "type": "integer", "description": "Age of the patient" },
+        "gender": { "type": "string", "description": "Gender of the patient" },
+        "phone": { "type": "string", "description": "Contact phone number" },
+        "address": { "type": "string", "description": "Residential address" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Registration date" }
+      },
+      "required": ["name", "age", "phone"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Details of a booked medical appointment",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string", "description": "ID of the patient" },
+        "patientName": { "type": "string", "description": "Name of the patient" },
+        "doctorName": { "type": "string", "description": "Name of the assigned doctor" },
+        "date": { "type": "string", "format": "date", "description": "Appointment date (YYYY-MM-DD)" },
+        "time": { "type": "string", "description": "Appointment time" },
+        "problem": { "type": "string", "description": "Description of the medical issue" },
+        "status": { "type": "string", "enum": ["pending", "completed", "cancelled"], "description": "Current status of the appointment" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Booking date" }
+      },
+      "required": ["patientName", "doctorName", "date", "time"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "System notification or reminder",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "description": "ID of the recipient (patient or user)" },
+        "recipientName": { "type": "string", "description": "Name of the recipient" },
+        "message": { "type": "string", "description": "Notification content" },
+        "type": { "type": "string", "enum": ["appointment_reminder", "system_alert"], "description": "Type of notification" },
+        "appointmentId": { "type": "string", "description": "Associated appointment ID" },
+        "sentAt": { "type": "string", "format": "date-time", "description": "When the notification was sent" },
+        "read": { "type": "boolean", "description": "Whether the user has read it" }
+      },
+      "required": ["recipientName", "message", "type", "sentAt"]
+    }
+  },
+  "firestore": {
+    "patients": {
+      "schema": "Patient",
+      "description": "Collection of all registered patients"
+    },
+    "appointments": {
+      "schema": "Appointment",
+      "description": "Collection of all medical appointments"
+    },
+    "notifications": {
+      "schema": "Notification",
+      "description": "Reminders and alerts sent to patients or staff"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "CareSync Hospital System",
+  "description": "A comprehensive hospital management platform for patient registration, appointment booking, and medical record tracking.",
+  "requestFramePermissions": ["fullscreen"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
